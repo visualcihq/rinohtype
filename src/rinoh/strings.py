@@ -82,6 +82,7 @@ class StringField(MixedStyledTextBase):
     def children(self, container):
         text = container.document.get_string(self.key, self.user)
         if isinstance(text, StyledText):
-            yield text.copy(parent=self)
+            text.parent = self
+            yield text
         else:
             yield SingleStyledText(text, parent=self)
