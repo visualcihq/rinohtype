@@ -1,0 +1,57 @@
+# Renders the regression test documents and the user manual and reference guide, and sends the PDFs to VisualCI.
+
+name: VisualCI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pdfs:
+    name: Regression PDFs and docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        submodules: true
+        fetch-depth: 0
+
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.14'
+
+    - name: Install tools
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y mupdf-tools imagemagick
+        pip install poetry==2.1.4
+        poetry install --with dev -E math
+
+    - name: Regression tests
+      run: poetry run python run_tests.py -m 'not longrunning' --script-launch-mode=subprocess tests_regression/test_rst.py tests_regression/test_sphinx.py || true
+
+    - name: Manual and reference guide
+      run: |
+        export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+        cd doc && poetry run python build.py rinoh || true
+
+    - name: Collect PDFs
+      run: |
+        mkdir -p visualci-out/rst visualci-out/sphinx visualci-out/docs
+        for kind in rst sphinx; do
+          find tests_regression/${kind}_output -name '*.pdf' -not -path '*/pdfdiff/*' | while read -r f; do
+            cp "$f" "visualci-out/$kind/$(basename "$f")"
+          done
+        done
+        cp doc/_build/rinoh/*.pdf visualci-out/docs/ || true
+        find visualci-out -name '*.pdf' | wc -l
+
+    - uses: DocSpring/visualci/clients/github-action@v0.2.33
+      with:
+        token: ${{ secrets.VISUALCI_TOKEN }}
+        upload: visualci-out
