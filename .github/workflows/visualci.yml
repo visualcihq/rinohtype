@@ -48,7 +48,8 @@ jobs:
             cp "$f" "visualci-out/$kind/$(basename "$f")"
           done
         done
-        cp doc/_build/rinoh/*.pdf visualci-out/docs/ || true
+        # the reference guide prints Python object reprs with memory addresses, which change every run
+        cp doc/_build/rinoh/manual.pdf visualci-out/docs/ || true
         find visualci-out -name '*.pdf' | wc -l
 
     - uses: DocSpring/visualci/clients/github-action@v0.2.33
